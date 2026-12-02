@@ -16,7 +16,7 @@
   <meta property="og:title" content="Lokal — Semtinin dijital lokali." />
   <meta property="og:description" content="Yakınındaki gerçek kişilerle mini oyun oyna, sohbete geç. Kayıtsız ve anonim." />
   <meta property="og:url" content="https://lokal-site.onrender.com/" />
-  <meta property="og:image" content="icon-512.png?v=3" />
+  <meta property="og:image" content="icon-512.png?v=1.2.3" />
   <meta property="og:locale" content="tr_TR" />
   <meta name="twitter:card" content="summary" />
   <link rel="preconnect" href="https://lokal-sunucu.onrender.com" crossorigin />
@@ -25,8 +25,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="manifest" href="manifest.json" />
-  <link rel="icon" type="image/png" sizes="192x192" href="icon-512.png?v=3" />
-  <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=3" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-512.png?v=1.2.3" />
+  <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=1.2.3" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -813,7 +813,7 @@
     ::-webkit-scrollbar-thumb { background: #D6D3CD; border-radius: 9999px; }
     html.dark ::-webkit-scrollbar-thumb { background: #2E3242; }
   </style>
-  <script src="config.js"></script>
+  <script src="config.js?v=1.2.3"></script>
 </head>
   <!-- bg-canvas/text-ink yardımcı sınıfları bilinçli olarak KALDIRILDI: sınıf
        seçicisi (0,1,0) body element seçicisini (0,0,1) eziyor ve koyu temada
@@ -827,7 +827,7 @@
       <div class="flex items-center gap-2 sm:gap-3 min-w-0">
         <!-- Brand: Lokal -->
         <button id="brandHomeBtn" type="button" class="flex items-center gap-2 sm:gap-2.5 text-left group focus:outline-none shrink-0" aria-label="Lokal ana sayfa">
-          <img src="icon-512.png?v=3" alt="Lokal" class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl object-cover shadow-md group-hover:scale-105 transition-transform" />
+          <img src="icon-512.png?v=1.2.3" alt="Lokal" class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl object-cover shadow-md group-hover:scale-105 transition-transform" />
           <div class="leading-tight">
             <div class="font-display font-bold text-[17px] sm:text-lg tracking-tight" style="color: var(--ink);">Lokal</div>
             <p class="text-[10px] sm:text-[11px] lk-muted hidden sm:block">Semtinin dijital lokali.</p>
@@ -2629,7 +2629,7 @@
       if (_triviaLoadPromise) return _triviaLoadPromise;
       _triviaLoadPromise = new Promise((resolve, reject) => {
         const sc = document.createElement('script');
-        sc.src = 'trivia-bank.js?v=1.2';
+        sc.src = 'trivia-bank.js?v=1.2.3';
         sc.async = true;
         sc.onload = () => resolve(window.LOKAL_TRIVIA_QUESTIONS);
         sc.onerror = () => { _triviaLoadPromise = null; reject(new Error('trivia_load_failed')); };
@@ -4173,8 +4173,7 @@
       bjState.p2Package = null;
       bjState.myDrawPool = [];
       bjState.myCards = [];
-      const p1Starts = (rd % 2 === 1);
-      bjState.isMyTurn = (isLiveHumanMatch() && liveRole === 'p2') ? !p1Starts : p1Starts;
+      bjState.isMyTurn = true;
       bjState.rivalCardCount = 2;
       bjState.rivalCards = null;
       bjState.myDone = false;
@@ -4218,17 +4217,18 @@
       bjState.myCards = [pkg[0], pkg[1]];
       bjState.myDrawPool = pkg.slice(2, 6);
       bjState.rivalCardCount = 2;
-      bjState.roundEndAt = performance.now() + 20000;
+      // keep shared roundEndAt timer running
 
+      bjState.isMyTurn = true;
       const meta = calcBjHandMeta(bjState.myCards);
       if (meta.total === 21) {
         bjState.myDone = true;
         bjState.isMyTurn = false;
         if (isLiveHumanMatch()) emitMove({ type: 'bj_action', round: bjState.round, action: 'stand', cardCount: 2, done: true });
       }
-      document.getElementById('hudMatchStatus').textContent = bjState.myDone ? 'Rakip Bekleniyor...' : (bjState.isMyTurn ? 'Sıra Sende' : 'Rakip Sırası...');
+      document.getElementById('hudMatchStatus').textContent = bjState.myDone ? 'Rakip Bekleniyor...' : 'Hamleni Seç';
 
-      // 20-second turn timer so AFK rival never soft-locks the match
+      // 20-second round timer so AFK rival never soft-locks the match
       activeTimers.push(setInterval(() => {
         if (!bjState || bjState.over || bjState.resolving || !bjState.dealt) return;
         const secLeft = Math.max(0, Math.ceil((bjState.roundEndAt - performance.now()) / 1000));
@@ -4236,18 +4236,11 @@
         const bnEl = document.getElementById('bjRoundBanner');
         if (bnEl) bnEl.textContent = `Tur ${bjState.round} • ${secLeft} sn`;
         if (secLeft <= 0) {
-          if (bjState.isMyTurn && !bjState.myDone) {
-            handleBjStand();
-          } else if (!bjState.rivalDone) {
+          if (!bjState.myDone) handleBjStand();
+          if (bjState && !bjState.rivalDone) {
             bjState.rivalDone = true;
-            if (!bjState.myDone) {
-              bjState.isMyTurn = true;
-              bjState.roundEndAt = performance.now() + 20000;
-              renderTwentyOne();
-            } else {
-              sendBjRevealIfReady();
-              tryResolveBjRound();
-            }
+            sendBjRevealIfReady();
+            tryResolveBjRound();
           }
         }
       }, 250));
@@ -4333,7 +4326,7 @@
           rvStatus.textContent = 'Hazır ✓';
           rvStatus.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300';
         } else {
-          rvStatus.textContent = !bjState.dealt ? 'Bekleniyor...' : (bjState.isMyTurn ? 'Sıra Sende' : 'Oynuyor...');
+          rvStatus.textContent = !bjState.dealt ? 'Bekleniyor...' : 'Oynuyor...';
           rvStatus.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-stone-200/80 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300';
         }
       }
@@ -4341,7 +4334,7 @@
       if (bjState.dealt && !bjState.resolving && !bjState.over) {
         document.getElementById('hudMatchStatus').textContent = bjState.myDone
           ? 'Rakip Bekleniyor...'
-          : (bjState.isMyTurn ? 'Sıra Sende' : 'Rakip Sırası...');
+          : 'Hamleni Seç';
       }
 
       const hitBtn = document.getElementById('bjHitBtn');
@@ -4390,9 +4383,7 @@
         bjState.myDone = true;
         if (meta.isBust) SoundFX.play('bomb');
       }
-      if (!bjState.rivalDone) {
-        bjState.isMyTurn = false;
-      } else if (bjState.myDone) {
+      if (bjState.myDone) {
         bjState.isMyTurn = false;
       }
       bjState.roundEndAt = performance.now() + 20000;
@@ -7496,12 +7487,12 @@
         ctx.fillStyle = gTop;
         ctx.fillRect(0, 0, 1080, 1920);
 
-        // 2. Top Brand Lockup (Actual icon-512.png?v=3 logo + Lokal + Slogan)
+        // 2. Top Brand Lockup (Actual icon-512.png?v=1.2.3 logo + Lokal + Slogan)
         const brandImg = await new Promise((resolve) => {
           const im = new Image();
           im.onload = () => resolve(im);
           im.onerror = () => resolve(null);
-          im.src = 'icon-512.png?v=3';
+          im.src = 'icon-512.png?v=1.2.3';
         });
         ctx.save();
         ctx.beginPath(); ctx.roundRect(474, 158, 132, 132, 32);
@@ -8761,7 +8752,27 @@
       // Register the network-first service worker (PWA installability +
       // guaranteed-fresh app shell; old caches are dropped on activate).
       if ('serviceWorker' in navigator && location.protocol === 'https:') {
-        navigator.serviceWorker.register('sw.js').catch(() => {});
+        (async () => {
+          try {
+            const CACHE_VER = '1.2.3';
+            if (localStorage.getItem('lokal_cache_ver') !== CACHE_VER) {
+              localStorage.setItem('lokal_cache_ver', CACHE_VER);
+              if (window.caches && caches.keys) {
+                const keys = await caches.keys();
+                await Promise.all(keys.map(k => caches.delete(k)));
+              }
+            }
+            const hadCtrl = !!navigator.serviceWorker.controller;
+            const reg = await navigator.serviceWorker.register('sw.js?v=' + CACHE_VER);
+            if (reg && reg.update) reg.update().catch(() => {});
+            navigator.serviceWorker.addEventListener('controllerchange', () => {
+              if (hadCtrl && !window._swReloaded) {
+                window._swReloaded = true;
+                location.reload();
+              }
+            });
+          } catch (_) {}
+        })();
       }
       // Admin Panel (#cmg only • PIN-protected via server ADMIN_KEY)
       let currentAdminPin = '';
