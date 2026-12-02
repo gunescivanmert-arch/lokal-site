@@ -16,7 +16,7 @@
   <meta property="og:title" content="Lokal — Semtinin dijital lokali." />
   <meta property="og:description" content="Yakınındaki gerçek kişilerle mini oyun oyna, sohbete geç. Kayıtsız ve anonim." />
   <meta property="og:url" content="https://lokal-site.onrender.com/" />
-  <meta property="og:image" content="icon-512.png?v=2" />
+  <meta property="og:image" content="icon-512.png?v=3" />
   <meta property="og:locale" content="tr_TR" />
   <meta name="twitter:card" content="summary" />
   <link rel="preconnect" href="https://lokal-sunucu.onrender.com" crossorigin />
@@ -25,8 +25,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="manifest" href="manifest.json" />
-  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=2" />
-  <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=2" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-512.png?v=3" />
+  <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=3" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -827,7 +827,7 @@
       <div class="flex items-center gap-2 sm:gap-3 min-w-0">
         <!-- Brand: Lokal -->
         <button id="brandHomeBtn" type="button" class="flex items-center gap-2 sm:gap-2.5 text-left group focus:outline-none shrink-0" aria-label="Lokal ana sayfa">
-          <img src="icon-192.png?v=2" alt="Lokal" class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl object-cover shadow-md group-hover:scale-105 transition-transform" />
+          <img src="icon-512.png?v=3" alt="Lokal" class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl object-cover shadow-md group-hover:scale-105 transition-transform" />
           <div class="leading-tight">
             <div class="font-display font-bold text-[17px] sm:text-lg tracking-tight" style="color: var(--ink);">Lokal</div>
             <p class="text-[10px] sm:text-[11px] lk-muted hidden sm:block">Semtinin dijital lokali.</p>
@@ -2054,6 +2054,8 @@
             state.activeMatch.friendStatus = 'incoming';
             SoundFX.play('msg');
             updateFriendUI();
+      const forfeitBtn = document.getElementById('arenaForfeitBtn');
+      if (forfeitBtn) forfeitBtn.classList.toggle('hidden', !opts.fromChat);
             showToast('Rakip seni arkadaş eklemek istiyor!', 'info');
           } else if (state.activeChatId) {
             const chat = state.chats.find(c => c.id === state.activeChatId);
@@ -7278,58 +7280,355 @@
       sendChatMessage('Buzkıran: ' + q);
     }
 
+    function makeQrMatrix(text) {
+      const bytes = Array.from(new TextEncoder().encode(text));
+      const SPECS = [
+        null,
+        { ver: 1, size: 21, dataCw: 16, ecCw: 10, align: [] },
+        { ver: 2, size: 25, dataCw: 28, ecCw: 16, align: [6, 18] },
+        { ver: 3, size: 29, dataCw: 44, ecCw: 26, align: [6, 22] },
+        { ver: 4, size: 33, dataCw: 64, ecCw: 18, blocks: 2, align: [6, 26] },
+        { ver: 5, size: 37, dataCw: 86, ecCw: 24, blocks: 2, align: [6, 30] },
+        { ver: 6, size: 41, dataCw: 108, ecCw: 16, blocks: 4, align: [6, 34] }
+      ];
+      let spec = null;
+      for (let v = 1; v < SPECS.length; v++) {
+        if (bytes.length + 2 <= SPECS[v].dataCw) { spec = SPECS[v]; break; }
+      }
+      if (!spec) return null;
+      const EXP = new Uint8Array(512), LOG = new Uint8Array(256);
+      let x = 1;
+      for (let i = 0; i < 255; i++) {
+        EXP[i] = x; LOG[x] = i;
+        x <<= 1; if (x & 256) x ^= 0x11d;
+      }
+      for (let i = 255; i < 512; i++) EXP[i] = EXP[i - 255];
+      const gfMul = (a, b) => (a === 0 || b === 0) ? 0 : EXP[LOG[a] + LOG[b]];
+      const rsGenPoly = (deg) => {
+        let g = [1];
+        for (let i = 0; i < deg; i++) {
+          const next = new Array(g.length + 1).fill(0);
+          for (let j = 0; j < g.length; j++) {
+            next[j] ^= g[j];
+            next[j + 1] ^= gfMul(g[j], EXP[i]);
+          }
+          g = next;
+        }
+        return g;
+      };
+      const rsRemainder = (data, ecLen) => {
+        const gen = rsGenPoly(ecLen);
+        const res = data.concat(new Array(ecLen).fill(0));
+        for (let i = 0; i < data.length; i++) {
+          const coef = res[i];
+          if (coef !== 0) for (let j = 0; j < gen.length; j++) res[i + j] ^= gfMul(gen[j], coef);
+        }
+        return res.slice(data.length);
+      };
+      const bits = [];
+      const pushBits = (val, len) => { for (let i = len - 1; i >= 0; i--) bits.push((val >> i) & 1); };
+      pushBits(4, 4);
+      pushBits(bytes.length, 8);
+      for (const b of bytes) pushBits(b, 8);
+      const maxBits = spec.dataCw * 8;
+      for (let i = 0; i < 4 && bits.length < maxBits; i++) bits.push(0);
+      while (bits.length % 8 !== 0) bits.push(0);
+      let padByte = 0xEC;
+      while (bits.length < maxBits) { pushBits(padByte, 8); padByte = padByte === 0xEC ? 0x11 : 0xEC; }
+      const dataBytes = [];
+      for (let i = 0; i < bits.length; i += 8) {
+        let v = 0; for (let j = 0; j < 8; j++) v = (v << 1) | bits[i + j];
+        dataBytes.push(v);
+      }
+      const numBlocks = spec.blocks || 1;
+      const blockLen = spec.dataCw / numBlocks;
+      const dataBlocks = [], ecBlocks = [];
+      for (let b = 0; b < numBlocks; b++) {
+        const db = dataBytes.slice(b * blockLen, (b + 1) * blockLen);
+        dataBlocks.push(db);
+        ecBlocks.push(rsRemainder(db, spec.ecCw));
+      }
+      const codewords = [];
+      for (let i = 0; i < blockLen; i++) for (let b = 0; b < numBlocks; b++) codewords.push(dataBlocks[b][i]);
+      for (let i = 0; i < spec.ecCw; i++) for (let b = 0; b < numBlocks; b++) codewords.push(ecBlocks[b][i]);
+      const N = spec.size;
+      const grid = Array.from({ length: N }, () => new Int8Array(N).fill(-1));
+      const isFunc = Array.from({ length: N }, () => new Uint8Array(N));
+      const setMod = (r, c, val, fn = true) => {
+        if (r >= 0 && r < N && c >= 0 && c < N) { grid[r][c] = val ? 1 : 0; if (fn) isFunc[r][c] = 1; }
+      };
+      const drawFinder = (r0, c0) => {
+        for (let dr = -1; dr <= 7; dr++) for (let dc = -1; dc <= 7; dc++) {
+          const r = r0 + dr, c = c0 + dc;
+          if (r < 0 || r >= N || c < 0 || c >= N) continue;
+          const inOuter = dr >= 0 && dr <= 6 && dc >= 0 && dc <= 6;
+          const onBorder = dr === 0 || dr === 6 || dc === 0 || dc === 6;
+          const inCore = dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4;
+          setMod(r, c, inOuter && (onBorder || inCore), true);
+        }
+      };
+      drawFinder(0, 0); drawFinder(0, N - 7); drawFinder(N - 7, 0);
+      for (let i = 8; i < N - 8; i++) { setMod(6, i, i % 2 === 0, true); setMod(i, 6, i % 2 === 0, true); }
+      if (spec.align.length >= 2) {
+        const ar = spec.align[1], ac = spec.align[1];
+        for (let dr = -2; dr <= 2; dr++) for (let dc = -2; dc <= 2; dc++) {
+          setMod(ar + dr, ac + dc, Math.abs(dr) === 2 || Math.abs(dc) === 2 || (dr === 0 && dc === 0), true);
+        }
+      }
+      setMod(N - 8, 8, 1, true);
+      for (let i = 0; i <= 8; i++) { if (!isFunc[8][i]) setMod(8, i, 0, true); if (!isFunc[i][8]) setMod(i, 8, 0, true); }
+      for (let i = 0; i < 8; i++) {
+        if (!isFunc[8][N - 1 - i]) setMod(8, N - 1 - i, 0, true);
+        if (i < 7 && !isFunc[N - 1 - i][8]) setMod(N - 1 - i, 8, 0, true);
+      }
+      const allBits = [];
+      for (const cw of codewords) for (let b = 7; b >= 0; b--) allBits.push((cw >> b) & 1);
+      let bitIdx = 0;
+      for (let right = N - 1; right >= 1; right -= 2) {
+        if (right === 6) right = 5;
+        const upward = ((N - 1 - right) >> 1) % 2 === 0;
+        for (let step = 0; step < N; step++) {
+          const r = upward ? N - 1 - step : step;
+          for (let dx = 0; dx < 2; dx++) {
+            const c = right - dx;
+            if (!isFunc[r][c]) grid[r][c] = bitIdx < allBits.length ? allBits[bitIdx++] : 0;
+          }
+        }
+      }
+      const formatBits = (mask) => {
+        const data = mask;
+        let rem = data << 10;
+        for (let i = 14; i >= 10; i--) if ((rem >> i) & 1) rem ^= 0b10100110111 << (i - 10);
+        return ((data << 10) | rem) ^ 0b101010000010010;
+      };
+      const applyFormat = (g, mask) => {
+        const fmt = formatBits(mask);
+        for (let i = 0; i <= 5; i++) g[8][i] = (fmt >> i) & 1;
+        g[8][7] = (fmt >> 6) & 1; g[8][8] = (fmt >> 7) & 1; g[7][8] = (fmt >> 8) & 1;
+        for (let i = 9; i < 15; i++) g[14 - i][8] = (fmt >> i) & 1;
+        for (let i = 0; i < 8; i++) g[8][N - 1 - i] = (fmt >> i) & 1;
+        for (let i = 8; i < 15; i++) g[N - 15 + i][8] = (fmt >> i) & 1;
+        g[N - 8][8] = 1;
+      };
+      const maskFns = [
+        (r, c) => (r + c) % 2 === 0,
+        (r, c) => r % 2 === 0,
+        (r, c) => c % 3 === 0,
+        (r, c) => (r + c) % 3 === 0,
+        (r, c) => (Math.floor(r / 2) + Math.floor(c / 3)) % 2 === 0,
+        (r, c) => ((r * c) % 2) + ((r * c) % 3) === 0,
+        (r, c) => (((r * c) % 2) + ((r * c) % 3)) % 2 === 0,
+        (r, c) => (((r + c) % 2) + ((r * c) % 3)) % 2 === 0
+      ];
+      const penalty = (g) => {
+        let p = 0;
+        for (let r = 0; r < N; r++) {
+          let run = 1;
+          for (let c = 1; c < N; c++) { if (g[r][c] === g[r][c - 1]) { run++; if (run === 5) p += 3; else if (run > 5) p++; } else run = 1; }
+        }
+        for (let c = 0; c < N; c++) {
+          let run = 1;
+          for (let r = 1; r < N; r++) { if (g[r][c] === g[r - 1][c]) { run++; if (run === 5) p += 3; else if (run > 5) p++; } else run = 1; }
+        }
+        for (let r = 0; r < N - 1; r++) for (let c = 0; c < N - 1; c++) {
+          const s = g[r][c] + g[r][c + 1] + g[r + 1][c] + g[r + 1][c + 1];
+          if (s === 0 || s === 4) p += 3;
+        }
+        return p;
+      };
+      let bestPen = Infinity, bestGrid = null;
+      for (let m = 0; m < 8; m++) {
+        const g = grid.map(row => Int8Array.from(row));
+        for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (!isFunc[r][c] && maskFns[m](r, c)) g[r][c] ^= 1;
+        applyFormat(g, m);
+        const pen = penalty(g);
+        if (pen < bestPen) { bestPen = pen; bestGrid = g; }
+      }
+      return bestGrid;
+    }
     async function shareMatchScoreCard(m) {
       try {
         const c = document.createElement('canvas');
         c.width = 1080; c.height = 1920;
         const ctx = c.getContext('2d');
-        // Obsidian editorial backdrop
-        ctx.fillStyle = '#0E1015';
-        ctx.fillRect(0, 0, 1080, 1920);
-        // Subtle radial coral glow
-        const g = ctx.createRadialGradient(540, 760, 60, 540, 760, 640);
-        g.addColorStop(0, 'rgba(255,90,54,0.28)');
-        g.addColorStop(0.55, 'rgba(255,176,103,0.08)');
-        g.addColorStop(1, 'rgba(14,16,21,0)');
-        ctx.fillStyle = g;
-        ctx.fillRect(0, 0, 1080, 1920);
-
-        // Brand title
-        ctx.textAlign = 'center';
-        ctx.fillStyle = '#FFFFFF';
-        ctx.font = '800 96px Plus Jakarta Sans, sans-serif';
-        ctx.fillText('Lokal', 540, 320);
-        ctx.fillStyle = '#FFB067';
-        ctx.font = '600 38px Inter, sans-serif';
-        ctx.fillText('Semtinin dijital lokali.', 540, 388);
-
-        // Score card panel
-        ctx.fillStyle = '#161922';
-        ctx.strokeStyle = 'rgba(255,255,255,0.12)';
-        ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.roundRect(110, 540, 860, 760, 56); ctx.fill(); ctx.stroke();
-
-        ctx.fillStyle = '#94A3B8';
-        ctx.font = '700 36px Inter, sans-serif';
-        ctx.fillText((m.gameTitle || 'Lokal Maçı').toUpperCase(), 540, 670);
 
         const isWin = m.outcome === 'win' || (m.winnerLabel && m.winnerLabel.includes('Sen Kazandın'));
-        ctx.fillStyle = isWin ? '#10B981' : (m.outcome === 'lose' ? '#F43F5E' : '#F59E0B');
-        ctx.font = '800 72px Plus Jakarta Sans, sans-serif';
-        ctx.fillText(m.winnerLabel || 'Maç Tamamlandı', 540, 830);
+        const isLose = m.outcome === 'lose' || (m.winnerLabel && m.winnerLabel.includes('Rakip Kazandı'));
+        const accent = isWin ? '#10B981' : (isLose ? '#F43F5E' : '#F59E0B');
+        const accentSoft = isWin ? 'rgba(16,185,129,0.24)' : (isLose ? 'rgba(244,63,94,0.22)' : 'rgba(245,158,11,0.24)');
+        const accentBorder = isWin ? 'rgba(16,185,129,0.45)' : (isLose ? 'rgba(244,63,94,0.42)' : 'rgba(245,158,11,0.45)');
 
-        ctx.fillStyle = '#E2E8F0';
-        ctx.font = '600 40px Inter, sans-serif';
-        const detail = String(m.detail || '').slice(0, 48);
-        ctx.fillText(detail, 540, 950);
+        // 1. Deep editorial backdrop + subtle grid + dual radial glow
+        ctx.fillStyle = '#0B0D13';
+        ctx.fillRect(0, 0, 1080, 1920);
+        ctx.strokeStyle = 'rgba(255,255,255,0.03)';
+        ctx.lineWidth = 1.5;
+        for (let gx = 0; gx <= 1080; gx += 72) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, 1920); ctx.stroke(); }
+        for (let gy = 0; gy <= 1920; gy += 72) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(1080, gy); ctx.stroke(); }
 
-        ctx.fillStyle = '#FF5A36';
-        ctx.font = '700 34px Inter, sans-serif';
-        ctx.fillText('Sen de gel, tek el oyna!', 540, 1140);
+        const gTop = ctx.createRadialGradient(540, 620, 40, 540, 620, 680);
+        gTop.addColorStop(0, accentSoft);
+        gTop.addColorStop(0.6, 'rgba(255,90,54,0.08)');
+        gTop.addColorStop(1, 'rgba(11,13,19,0)');
+        ctx.fillStyle = gTop;
+        ctx.fillRect(0, 0, 1080, 1920);
 
-        ctx.fillStyle = '#64748B';
+        // 2. Top Brand Lockup (Actual icon-512.png?v=3 logo + Lokal + Slogan)
+        const brandImg = await new Promise((resolve) => {
+          const im = new Image();
+          im.onload = () => resolve(im);
+          im.onerror = () => resolve(null);
+          im.src = 'icon-512.png?v=3';
+        });
+        ctx.save();
+        ctx.beginPath(); ctx.roundRect(474, 158, 132, 132, 32);
+        if (brandImg) {
+          ctx.save();
+          ctx.clip();
+          ctx.drawImage(brandImg, 474, 158, 132, 132);
+          ctx.restore();
+        } else {
+          ctx.fillStyle = '#141416'; ctx.fill();
+        }
+        ctx.strokeStyle = 'rgba(255,255,255,0.18)'; ctx.lineWidth = 3; ctx.stroke();
+        ctx.restore();
+
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = '800 84px Plus Jakarta Sans, sans-serif';
+        ctx.fillText('Lokal', 540, 368);
+        ctx.fillStyle = '#FFB067';
         ctx.font = '600 32px Inter, sans-serif';
-        ctx.fillText('lokal-site.onrender.com', 540, 1740);
+        ctx.fillText('Semtinin dijital lokali.', 540, 422);
+
+        // 3. Main Score Card Panel
+        const cardGrad = ctx.createLinearGradient(0, 490, 0, 1460);
+        cardGrad.addColorStop(0, '#181C28');
+        cardGrad.addColorStop(1, '#11141D');
+        ctx.fillStyle = cardGrad;
+        ctx.strokeStyle = accentBorder;
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.roundRect(88, 490, 904, 960, 52); ctx.fill(); ctx.stroke();
+
+        // Game Title Pill
+        const gTitle = (m.gameTitle || 'Lokal Maçı').toUpperCase();
+        ctx.font = '700 30px Inter, sans-serif';
+        const pillW = Math.min(760, Math.max(300, ctx.measureText(gTitle).width + 110));
+        ctx.fillStyle = 'rgba(255,90,54,0.14)';
+        ctx.strokeStyle = 'rgba(255,90,54,0.35)';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.roundRect(540 - pillW / 2, 558, pillW, 64, 32); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#FFB067';
+        ctx.fillText(gTitle, 540, 601);
+
+        // Outcome Medallion Icon
+        ctx.fillStyle = accentSoft;
+        ctx.strokeStyle = accent;
+        ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.arc(540, 754, 72, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 10; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        ctx.beginPath();
+        if (isWin) {
+          ctx.moveTo(506, 756); ctx.lineTo(530, 780); ctx.lineTo(576, 730);
+        } else if (isLose) {
+          ctx.moveTo(514, 728); ctx.lineTo(566, 780);
+          ctx.moveTo(566, 728); ctx.lineTo(514, 780);
+        } else {
+          ctx.moveTo(508, 742); ctx.lineTo(572, 742);
+          ctx.moveTo(508, 766); ctx.lineTo(572, 766);
+        }
+        ctx.stroke();
+
+        // Main Headline (auto-fitted so it never clips)
+        const headline = isWin ? 'KAZANDIN!' : (isLose ? 'KAYBETTİN' : (m.winnerLabel || 'MAÇ SONUCU'));
+        let hFontSize = 78;
+        ctx.font = `800 ${hFontSize}px Plus Jakarta Sans, sans-serif`;
+        while (ctx.measureText(headline).width > 780 && hFontSize > 44) {
+          hFontSize -= 4;
+          ctx.font = `800 ${hFontSize}px Plus Jakarta Sans, sans-serif`;
+        }
+        ctx.fillStyle = accent;
+        ctx.fillText(headline, 540, 922);
+
+        // Recessed Detail / Score Box with clean multi-line wrapping
+        ctx.fillStyle = '#0D1017';
+        ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.roundRect(148, 976, 784, 196, 32); ctx.fill(); ctx.stroke();
+
+        const rawDetail = String(m.detail || m.winnerLabel || 'Güzel maçtı!');
+        ctx.font = '600 34px Inter, sans-serif';
+        const words = rawDetail.split(/\s+/);
+        const lines = [];
+        let cur = '';
+        for (const w of words) {
+          const test = cur ? cur + ' ' + w : w;
+          if (ctx.measureText(test).width > 700 && cur) { lines.push(cur); cur = w; }
+          else cur = test;
+        }
+        if (cur) lines.push(cur);
+        const showLines = lines.slice(0, 3);
+        ctx.fillStyle = '#F1F5F9';
+        const startY = showLines.length === 1 ? 1086 : (showLines.length === 2 ? 1058 : 1034);
+        showLines.forEach((ln, idx) => ctx.fillText(ln, 540, startY + idx * 48));
+
+        // 3 Stat Chips at bottom of score card
+        const stStats = [
+          ['OYUN', String((state.stats && state.stats.gamesPlayed) || 1)],
+          ['GALİBİYET', String((state.stats && state.stats.wins) || 0)],
+          ['SERİ', String((state.stats && state.stats.winStreak) || 0)]
+        ];
+        stStats.forEach(([lbl, val], idx) => {
+          const bx = 148 + idx * 270;
+          ctx.fillStyle = 'rgba(255,255,255,0.04)';
+          ctx.strokeStyle = 'rgba(255,255,255,0.09)';
+          ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.roundRect(bx, 1218, 244, 152, 28); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#94A3B8'; ctx.font = '700 22px Inter, sans-serif';
+          ctx.fillText(lbl, bx + 122, 1266);
+          ctx.fillStyle = '#FFFFFF'; ctx.font = '800 50px Plus Jakarta Sans, sans-serif';
+          ctx.fillText(val, bx + 122, 1332);
+        });
+
+        // 4. Footer QR & Domain Lockup (Domain alınca LOKAL_SHARE_URL'i güncelle, QR otomatik yenilenir)
+        const LOKAL_SHARE_URL = 'https://lokal-site.onrender.com';
+        ctx.fillStyle = 'rgba(255,255,255,0.035)';
+        ctx.strokeStyle = 'rgba(255,255,255,0.10)';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.roundRect(88, 1506, 904, 248, 40); ctx.fill(); ctx.stroke();
+
+        ctx.fillStyle = '#FFFFFF';
+        ctx.beginPath(); ctx.roundRect(126, 1530, 200, 200, 24); ctx.fill();
+        const qrMat = makeQrMatrix(LOKAL_SHARE_URL);
+        if (qrMat) {
+          const qSize = qrMat.length;
+          const cell = 172 / qSize;
+          ctx.fillStyle = '#0B0D13';
+          for (let r = 0; r < qSize; r++) {
+            for (let col = 0; col < qSize; col++) {
+              if (qrMat[r][col]) {
+                ctx.fillRect(140 + col * cell, 1544 + r * cell, Math.ceil(cell), Math.ceil(cell));
+              }
+            }
+          }
+        }
+
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#F1F5F9';
+        ctx.font = '700 28px Inter, sans-serif';
+        ctx.fillText('Sen de gel, semtindeki biriyle oyna!', 360, 1588);
+        ctx.fillStyle = '#94A3B8';
+        ctx.font = '500 24px Inter, sans-serif';
+        ctx.fillText('QR kodu okut veya adrese gir', 360, 1630);
+
+        ctx.fillStyle = 'rgba(255,90,54,0.16)';
+        ctx.strokeStyle = 'rgba(255,90,54,0.45)';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.roundRect(360, 1656, 594, 62, 31); ctx.fill(); ctx.stroke();
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#FF5A36';
+        ctx.font = '800 30px Plus Jakarta Sans, sans-serif';
+        ctx.fillText(LOKAL_SHARE_URL.replace(/^https?:\/\//, ''), 657, 1697);
 
         const blob = await new Promise(res => c.toBlob(res, 'image/png'));
         if (!blob) return;
@@ -8154,7 +8453,7 @@
         startMatchmaking(null, { mode: 'join', code });
       });
       document.getElementById('arenaForfeitBtn').addEventListener('click', () => {
-        if (!state.activeMatch) return;
+        if (!state.activeMatch || !state.activeMatch.fromChat) return;
         clearAllGameTimers();
         
         if (reflexState) reflexState.running = false;
