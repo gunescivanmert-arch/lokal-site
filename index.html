@@ -1036,7 +1036,7 @@
               <i data-lucide="user-plus" class="w-3.5 h-3.5"></i>
               <span>Arkadaş Ekle</span>
             </button>
-            <button id="arenaForfeitBtn" type="button" class="px-2.5 py-1.5 rounded-xl bg-white hover:bg-amber-50 border border-stone-200 hover:border-amber-300 text-zinc-700 hover:text-amber-700 text-xs font-semibold inline-flex items-center gap-1 transition-colors" title="Pes Et ve Sohbete Geç">
+            <button id="arenaForfeitBtn" type="button" class="hidden px-2.5 py-1.5 rounded-xl bg-white hover:bg-amber-50 border border-stone-200 hover:border-amber-300 text-zinc-700 hover:text-amber-700 text-xs font-semibold inline-flex items-center gap-1 transition-colors" title="Pes Et ve Sohbete Geç">
               <i data-lucide="flag" class="w-3.5 h-3.5"></i>
               <span>Pes Et</span>
             </button>
@@ -1094,10 +1094,10 @@
 
               <!-- Controls -->
               <div class="grid grid-cols-2 gap-2.5 sm:gap-3">
-                <button id="bjHitBtn" type="button" class="arcade-btn py-2.5 sm:py-3.5 px-4 rounded-xl sm:rounded-2xl font-display font-bold text-sm flex items-center justify-center bg-[#FF5A36] !text-white border-transparent shadow-md hover:opacity-95 active:scale-[0.98] transition-all">
+                <button id="bjHitBtn" type="button" class="arcade-btn py-2.5 sm:py-3.5 px-4 rounded-xl sm:rounded-2xl font-display font-bold text-sm flex items-center justify-center bg-[#FF5A36] !text-white border-transparent shadow-md hover:opacity-95 active:scale-[0.98] disabled:opacity-45 disabled:cursor-not-allowed transition-all">
                   <span>Kart Çek</span>
                 </button>
-                <button id="bjStandBtn" type="button" class="arcade-btn py-2.5 sm:py-3.5 px-4 rounded-xl sm:rounded-2xl font-display font-bold text-sm flex items-center justify-center arcade-title active:scale-[0.98] transition-all">
+                <button id="bjStandBtn" type="button" class="arcade-btn py-2.5 sm:py-3.5 px-4 rounded-xl sm:rounded-2xl font-display font-bold text-sm flex items-center justify-center arcade-title active:scale-[0.98] disabled:opacity-45 disabled:cursor-not-allowed transition-all">
                   <span>Dur</span>
                 </button>
               </div>
@@ -2054,8 +2054,6 @@
             state.activeMatch.friendStatus = 'incoming';
             SoundFX.play('msg');
             updateFriendUI();
-      const forfeitBtn = document.getElementById('arenaForfeitBtn');
-      if (forfeitBtn) forfeitBtn.classList.toggle('hidden', !opts.fromChat);
             showToast('Rakip seni arkadaş eklemek istiyor!', 'info');
           } else if (state.activeChatId) {
             const chat = state.chats.find(c => c.id === state.activeChatId);
@@ -3166,7 +3164,7 @@
       if (!['connect4', 'memory', 'rpsls', 'penalty'].includes(gid)) return;
       turnAfkTimer = setTimeout(() => {
         if (state.view === 'arena' && state.activeMatch && !state.activeMatch.finished) {
-          showToast('20 saniyedir hamle yapılmadı — dilersen Pes Et ile sohbete geçebilirsin.', 'info');
+          showToast(state.activeMatch.fromChat ? '20 saniyedir hamle yapılmadı — dilersen Pes Et ile sohbete geçebilirsin.' : '20 saniyedir hamle yapılmadı.', 'info');
         }
       }, 20000);
     }
@@ -3894,6 +3892,8 @@
       document.getElementById('arenaActiveContainer').classList.remove('hidden');
       document.getElementById('postGameOverlay').classList.add('hidden');
       updateFriendUI();
+      const forfeitBtn = document.getElementById('arenaForfeitBtn');
+      if (forfeitBtn) forfeitBtn.classList.toggle('hidden', !opts.fromChat);
 
 
 
@@ -4344,8 +4344,28 @@
       const hitBtn = document.getElementById('bjHitBtn');
       const standBtn = document.getElementById('bjStandBtn');
       const canAct = bjState.dealt && !bjState.over && !bjState.resolving && !bjState.myDone && bjState.isMyTurn;
+      const hitSpan = hitBtn && hitBtn.querySelector('span');
+      const standSpan = standBtn && standBtn.querySelector('span');
       if (hitBtn) hitBtn.disabled = !canAct || bjState.myCards.length >= 6 || !bjState.myDrawPool.length;
       if (standBtn) standBtn.disabled = !canAct;
+      if (hitSpan && standSpan) {
+        if (!bjState.dealt) {
+          hitSpan.textContent = 'Dağıtılıyor...';
+          standSpan.textContent = 'Dur';
+        } else if (bjState.over || bjState.resolving) {
+          hitSpan.textContent = 'Tur Bitti';
+          standSpan.textContent = 'Dur';
+        } else if (bjState.myDone) {
+          hitSpan.textContent = myMeta.isBust ? '21’i Geçtin' : 'Durdun ✓';
+          standSpan.textContent = bjState.rivalDone ? 'Açılıyor...' : 'Rakip Bekleniyor';
+        } else if (!bjState.isMyTurn) {
+          hitSpan.textContent = 'Sıra Rakipte...';
+          standSpan.textContent = 'Bekle';
+        } else {
+          hitSpan.textContent = bjState.myCards.length >= 6 ? 'Limit (6 Kart)' : 'Kart Çek';
+          standSpan.textContent = 'Dur';
+        }
+      }
     }
 
     function sendBjRevealIfReady() {
