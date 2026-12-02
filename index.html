@@ -1711,13 +1711,32 @@
     </div>
   </div>
 
-  <!-- LIVE SYSTEM ANNOUNCEMENT BANNER -->
-  <div id="systemAnnouncementBanner" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-[90] max-w-lg w-[calc(100%-24px)] px-4 py-2.5 rounded-2xl bg-indigo-600 text-white shadow-xl flex items-center justify-between gap-3 text-xs font-semibold">
-    <div class="flex items-center gap-2 min-w-0">
-      <i data-lucide="megaphone" class="w-4 h-4 shrink-0"></i>
-      <span id="systemAnnouncementText" class="truncate"></span>
+  <!-- LIVE SYSTEM ANNOUNCEMENT BANNER (PROMINENT) -->
+  <div id="systemAnnouncementBanner" class="hidden fixed top-[68px] sm:top-20 left-1/2 -translate-x-1/2 z-[92] max-w-xl w-[calc(100%-24px)] px-4 py-3 sm:px-5 sm:py-3.5 rounded-2xl bg-gradient-to-r from-[#FF5A36] via-[#FF6E38] to-[#F59E0B] text-white border-2 border-white/35 shadow-[0_14px_38px_rgba(255,90,54,0.45)] flex items-start justify-between gap-3 modal-card-anim">
+    <div class="flex items-start gap-3 min-w-0">
+      <div class="w-9 h-9 rounded-xl bg-white/20 flex items-center justify-center shrink-0 mt-0.5 animate-pulse">
+        <i data-lucide="megaphone" class="w-5 h-5 text-white"></i>
+      </div>
+      <div class="min-w-0">
+        <div class="text-[10px] font-extrabold uppercase tracking-wider text-white/85">Yönetici Duyurusu</div>
+        <div id="systemAnnouncementText" class="text-sm sm:text-[15px] font-bold leading-snug break-words mt-0.5"></div>
+      </div>
     </div>
-    <button id="closeAnnouncementBtn" type="button" class="text-white/80 hover:text-white shrink-0" aria-label="Duyuruyu kapat"><i data-lucide="x" class="w-4 h-4"></i></button>
+    <button id="closeAnnouncementBtn" type="button" class="w-7 h-7 rounded-lg bg-black/15 hover:bg-black/25 text-white flex items-center justify-center shrink-0 transition-colors" aria-label="Duyuruyu kapat"><i data-lucide="x" class="w-4 h-4"></i></button>
+  </div>
+
+  <!-- LIVE SYSTEM ANNOUNCEMENT POP-UP MODAL -->
+  <div id="systemAnnouncementModal" role="dialog" aria-modal="true" class="hidden modal-backdrop-anim fixed inset-0 z-[94] bg-zinc-950/65 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="modal-card-anim bg-white dark:bg-[#161922] rounded-3xl p-6 max-w-md w-full shadow-2xl border-2 border-[#FF5A36]/50 text-center space-y-4">
+      <div class="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-br from-[#FF5A36] to-[#F59E0B] text-white flex items-center justify-center shadow-lg shadow-[#FF5A36]/30">
+        <i data-lucide="megaphone" class="w-7 h-7"></i>
+      </div>
+      <div class="space-y-1.5">
+        <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FF5A36]/12 text-[#FF5A36] text-[11px] font-extrabold uppercase tracking-wider">Yönetici Duyurusu</div>
+        <p id="systemAnnouncementModalText" class="text-base sm:text-lg font-bold text-zinc-900 dark:text-zinc-100 leading-relaxed break-words pt-1"></p>
+      </div>
+      <button id="ackAnnouncementModalBtn" type="button" class="w-full py-3 rounded-2xl bg-[#FF5A36] hover:opacity-95 text-white font-display font-bold text-sm shadow-md shadow-[#FF5A36]/25 transition-all">Anladım</button>
+    </div>
   </div>
 
   <!-- PRIVATE ADMIN PANEL MODAL (#cmg • PIN-PROTECTED ON SERVER) -->
@@ -4217,7 +4236,7 @@
       bjState.myCards = [pkg[0], pkg[1]];
       bjState.myDrawPool = pkg.slice(2, 6);
       bjState.rivalCardCount = 2;
-      // keep shared roundEndAt timer running
+      bjState.roundEndAt = performance.now() + 20000;
 
       bjState.isMyTurn = true;
       const meta = calcBjHandMeta(bjState.myCards);
@@ -4352,7 +4371,7 @@
           hitSpan.textContent = 'Tur Bitti';
           standSpan.textContent = 'Dur';
         } else if (bjState.myDone) {
-          hitSpan.textContent = myMeta.isBust ? '21’i Geçtin' : 'Durdun ✓';
+          hitSpan.textContent = meta.isBust ? '21’i Geçtin' : 'Durdun ✓';
           standSpan.textContent = bjState.rivalDone ? 'Açılıyor...' : 'Rakip Bekleniyor';
         } else if (!bjState.isMyTurn) {
           hitSpan.textContent = 'Sıra Rakipte...';
@@ -4434,7 +4453,6 @@
       if (!bjState.myDone) {
         bjState.isMyTurn = true;
       }
-      bjState.roundEndAt = performance.now() + 20000;
       renderTwentyOne();
       sendBjRevealIfReady();
       tryResolveBjRound();
@@ -8858,6 +8876,8 @@
       });
       const closeAnnBtn = document.getElementById('closeAnnouncementBtn');
       if (closeAnnBtn) closeAnnBtn.addEventListener('click', () => document.getElementById('systemAnnouncementBanner').classList.add('hidden'));
+      const ackAnnBtn = document.getElementById('ackAnnouncementModalBtn');
+      if (ackAnnBtn) ackAnnBtn.addEventListener('click', () => document.getElementById('systemAnnouncementModal').classList.add('hidden'));
 
       document.getElementById('adminLoginForm').addEventListener('submit', (e) => {
         e.preventDefault();
@@ -8906,16 +8926,26 @@
       });
 
       if (liveSocket) {
-        liveSocket.on('system_announcement', ({ message = '', clear = false } = {}) => {
+        liveSocket.on('system_announcement', ({ message = '', clear = false, persistent = false } = {}) => {
           const banner = document.getElementById('systemAnnouncementBanner');
           const txt = document.getElementById('systemAnnouncementText');
+          const modal = document.getElementById('systemAnnouncementModal');
+          const modalTxt = document.getElementById('systemAnnouncementModalText');
           if (!banner || !txt) return;
           if (clear || !message) {
             banner.classList.add('hidden');
             txt.textContent = '';
+            if (modal) modal.classList.add('hidden');
+            if (modalTxt) modalTxt.textContent = '';
           } else {
+            const isNewMsg = txt.textContent !== message;
             txt.textContent = message;
             banner.classList.remove('hidden');
+            if (modal && modalTxt && (!persistent || isNewMsg)) {
+              modalTxt.textContent = message;
+              modal.classList.remove('hidden');
+              SoundFX.play('msg');
+            }
           }
         });
         liveSocket.on('match_error', ({ message }) => {
