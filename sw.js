@@ -1,5 +1,5 @@
-/* Lokal service worker — v1.2.3 full cache reset + network-first. */
-const CACHE = 'lokal-v1.2.5';
+/* Lokal service worker — v1.0 full cache reset + network-first. */
+const CACHE = 'lokal-v1.0-final';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();

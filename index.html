@@ -16,7 +16,7 @@
   <meta property="og:title" content="Lokal — Semtinin dijital lokali." />
   <meta property="og:description" content="Yakınındaki gerçek kişilerle mini oyun oyna, sohbete geç. Kayıtsız ve anonim." />
   <meta property="og:url" content="https://lokal-site.onrender.com/" />
-  <meta property="og:image" content="icon-512.png?v=1.2.3" />
+  <meta property="og:image" content="icon-512.png?v=1.0.0" />
   <meta property="og:locale" content="tr_TR" />
   <meta name="twitter:card" content="summary" />
   <link rel="preconnect" href="https://lokal-sunucu.onrender.com" crossorigin />
@@ -25,8 +25,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="manifest" href="manifest.json" />
-  <link rel="icon" type="image/png" sizes="192x192" href="icon-512.png?v=1.2.3" />
-  <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=1.2.3" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-512.png?v=1.0.0" />
+  <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=1.0.0" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -813,7 +813,7 @@
     ::-webkit-scrollbar-thumb { background: #D6D3CD; border-radius: 9999px; }
     html.dark ::-webkit-scrollbar-thumb { background: #2E3242; }
   </style>
-  <script src="config.js?v=1.2.3"></script>
+  <script src="config.js?v=1.0.0"></script>
 </head>
   <!-- bg-canvas/text-ink yardımcı sınıfları bilinçli olarak KALDIRILDI: sınıf
        seçicisi (0,1,0) body element seçicisini (0,0,1) eziyor ve koyu temada
@@ -827,10 +827,10 @@
       <div class="flex items-center gap-2 sm:gap-3 min-w-0">
         <!-- Brand: Lokal -->
         <button id="brandHomeBtn" type="button" class="flex items-center gap-2 sm:gap-2.5 text-left group focus:outline-none shrink-0" aria-label="Lokal ana sayfa">
-          <img src="icon-512.png?v=1.2.3" alt="Lokal" class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl object-cover shadow-md group-hover:scale-105 transition-transform" />
+          <img src="icon-512.png?v=1.0.0" alt="Lokal" class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl object-cover shadow-md group-hover:scale-105 transition-transform" />
           <div class="leading-tight">
             <div class="font-display font-bold text-[17px] sm:text-lg tracking-tight" style="color: var(--ink);">Lokal</div>
-            <p class="text-[10px] sm:text-[11px] lk-muted hidden sm:block">Semtinin dijital lokali.</p>
+            <p class="text-[10px] sm:text-[11px] lk-muted block leading-tight">Semtinin dijital lokali.</p>
           </div>
         </button>
       </div>
@@ -2615,7 +2615,7 @@
         ? `<path d="M33 53 C34 67 66 67 67 53 C63 60 56 62 50 62 C44 62 37 60 33 53 Z" fill="${c.hair}" opacity="0.28"/>`
         : '';
 
-      return `<svg viewBox="0 0 100 100" class="w-full h-full" aria-hidden="true">
+      return `<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" class="block w-full h-full" aria-hidden="true">
         <rect width="100" height="100" fill="${c.bg}"/>
         ${hairBack}
         <path d="M16 100 C18 76 33 71 50 71 C67 71 82 76 84 100 Z" fill="${c.shirt}"/>
@@ -2648,7 +2648,7 @@
       if (_triviaLoadPromise) return _triviaLoadPromise;
       _triviaLoadPromise = new Promise((resolve, reject) => {
         const sc = document.createElement('script');
-        sc.src = 'trivia-bank.js?v=1.2.3';
+        sc.src = 'trivia-bank.js?v=1.0.0';
         sc.async = true;
         sc.onload = () => resolve(window.LOKAL_TRIVIA_QUESTIONS);
         sc.onerror = () => { _triviaLoadPromise = null; reject(new Error('trivia_load_failed')); };
@@ -3149,7 +3149,7 @@
       return {
         view: 'lobby',
         user: {
-          avatarId: AVATAR_CHARACTERS[0].id
+          avatarId: AVATAR_CHARACTERS[Math.floor(Math.random() * AVATAR_CHARACTERS.length)].id
         },
         location: {
           granted: false,
@@ -3378,6 +3378,9 @@
           // bot fallback (ids like "bot_c3_1699..."). Real human rivals (isHuman / u_* ids) stay.
           state.friends = state.friends.filter(f => f && f.id && !String(f.id).startsWith('bot_'));
           state.chats = state.chats.filter(c => c && c.rival && c.rival.id && !String(c.rival.id).startsWith('bot_'));
+          if (!parsed.user || !parsed.user.avatarId) { saveState(); }
+        } else {
+          saveState();
         }
       } catch (e) {}
     }
@@ -3560,11 +3563,8 @@
       }
       // Browser history: push a hash entry for every user-initiated navigation so
       // back/forward buttons work naturally; deep links like #/profile are honored.
-      if (!fromHistory) {
-        const newHash = '#/' + viewName;
-        if (location.hash !== newHash) {
-          try { history.pushState({ view: viewName }, '', newHash); } catch (e) {}
-        }
+      if (!fromHistory && (!history.state || history.state.view !== viewName)) {
+        try { history.pushState({ view: viewName }, '', location.pathname + location.search); } catch (e) {}
       }
       refreshIcons(document.getElementById('view-profile'));
     }
@@ -7505,12 +7505,12 @@
         ctx.fillStyle = gTop;
         ctx.fillRect(0, 0, 1080, 1920);
 
-        // 2. Top Brand Lockup (Actual icon-512.png?v=1.2.3 logo + Lokal + Slogan)
+        // 2. Top Brand Lockup (Actual icon-512.png?v=1.0.0 logo + Lokal + Slogan)
         const brandImg = await new Promise((resolve) => {
           const im = new Image();
           im.onload = () => resolve(im);
           im.onerror = () => resolve(null);
-          im.src = 'icon-512.png?v=1.2.3';
+          im.src = 'icon-512.png?v=1.0.0';
         });
         ctx.save();
         ctx.beginPath(); ctx.roundRect(474, 158, 132, 132, 32);
@@ -7852,10 +7852,10 @@
         const selected = state.user.avatarId === c.id;
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = `aspect-square rounded-2xl p-1.5 border-2 transition-all overflow-hidden ${
-          selected ? 'border-indigo-600 bg-indigo-50/50 scale-[1.03] shadow-sm' : 'border-stone-200 bg-white hover:border-stone-300'
+        btn.className = `aspect-square w-full p-0 block rounded-2xl border-2 transition-all overflow-hidden ${
+          selected ? 'border-[#FF5A36] ring-2 ring-[#FF5A36]/30 scale-[1.03] shadow-md' : 'border-stone-200 dark:border-zinc-700 hover:border-stone-300'
         }`;
-        btn.innerHTML = `<div class="w-full h-full rounded-xl overflow-hidden">${renderAvatarSvg(c.id)}</div>`;
+        btn.innerHTML = renderAvatarSvg(c.id);
         btn.addEventListener('click', () => {
           SoundFX.play('click');
           state.user.avatarId = c.id;
@@ -7916,7 +7916,7 @@
         title: '18+ Yaş Sınırı ve Çocuk Güvenliği Politikası',
         html: `
           <div class="space-y-3.5">
-            <p class="text-[11px] text-zinc-400">Lokal v1.2 • Yürürlük Tarihi: 2026 • Belge Kodu: LKL-YAS-01</p>
+            <p class="text-[11px] text-zinc-400">Lokal v1.0 • Yürürlük Tarihi: 2026 • Belge Kodu: LKL-YAS-01</p>
             <div class="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 text-rose-800 dark:text-rose-200 text-xs leading-relaxed">
               <strong>Önemli Uyarı:</strong> Lokal, yalnızca <strong>18 yaşını doldurmuş</strong> yetişkin bireylerin kullanımına yöneliktir. Reşit olmayan kişilerin platforma erişmesi, oyun oynaması veya sohbet etmesi kesinlikle yasaktır.
             </div>
@@ -7936,7 +7936,7 @@
         `
       },
       about: {
-        title: 'Hakkımızda — Lokal v1.2',
+        title: 'Hakkımızda — Lokal v1.0',
         html: `
           <div class="space-y-4">
             <div class="p-3.5 rounded-2xl border border-stone-200 dark:border-[#2A2D3B] bg-stone-50 dark:bg-[#1B1D26]">
@@ -7954,7 +7954,7 @@
                 <li><strong>Güvenli Topluluk:</strong> Sohbette kişisel veri (telefon/IBAN/sosyal medya) uyarısı, tek tıkla engelleme ve 24 saatlik otomatik moderasyon koruması aktiftir.</li>
               </ul>
             </div>
-            <p class="text-[11px] text-zinc-400 pt-1">© 2026 Lokal v1.2 • Semtinin dijital lokali.</p>
+            <p class="text-[11px] text-zinc-400 pt-1">© 2026 Lokal v1.0 • Semtinin dijital lokali.</p>
           </div>
         `
       },
@@ -7962,7 +7962,7 @@
         title: '6698 Sayılı KVKK Aydınlatma Metni',
         html: `
           <div class="space-y-3.5">
-            <p class="text-[11px] text-zinc-400">Lokal v1.2 • Yürürlük Tarihi: 2026 • 6698 sayılı Kişisel Verilerin Korunması Kanunu (“KVKK”) m.10 ve Aydınlatma Yükümlülüğünün Yerine Getirilmesinde Uyulacak Usul ve Esaslar Hakkında Tebliğ uyarınca hazırlanmıştır.</p>
+            <p class="text-[11px] text-zinc-400">Lokal v1.0 • Yürürlük Tarihi: 2026 • 6698 sayılı Kişisel Verilerin Korunması Kanunu (“KVKK”) m.10 ve Aydınlatma Yükümlülüğünün Yerine Getirilmesinde Uyulacak Usul ve Esaslar Hakkında Tebliğ uyarınca hazırlanmıştır.</p>
             <div>
               <h4 class="font-bold mb-1" style="color: var(--ink);">1. Veri Sorumlusunun Kimliği</h4>
               <p>İşbu Aydınlatma Metni, <strong>Lokal</strong> (“Platform”) tarafından işletilen web uygulamasını kullanan ziyaretçi ve kullanıcıların (“İlgili Kişi”) verilerinin 6698 sayılı KVKK’ya uygun olarak işlenmesine ilişkin şeffaf bilgilendirme sağlamak amacıyla düzenlenmiştir.</p>
@@ -8005,7 +8005,7 @@
         title: 'Kullanım Koşulları ve Kullanıcı Sözleşmesi',
         html: `
           <div class="space-y-3.5">
-            <p class="text-[11px] text-zinc-400">Lokal v1.2 • Yürürlük Tarihi: 2026 • Platforma erişim sağlayan her kullanıcı aşağıdaki maddeleri kabul eder.</p>
+            <p class="text-[11px] text-zinc-400">Lokal v1.0 • Yürürlük Tarihi: 2026 • Platforma erişim sağlayan her kullanıcı aşağıdaki maddeleri kabul eder.</p>
             <div>
               <h4 class="font-bold mb-1" style="color: var(--ink);">Madde 1 — Taraflar, Konu ve Kapsam</h4>
               <p>İşbu Kullanım Koşulları (“Sözleşme”), <strong>Lokal</strong> platformu (“Platform”) ile Platformu kullanan gerçek kişi (“Kullanıcı”) arasında; anonim mini oyunlar, konum öncelikli eşleşme, özel oda davetleri ve karşılıklı onay sonrası sohbet hizmetlerinin kullanım şartlarını düzenler.</p>
@@ -8055,7 +8055,7 @@
         title: 'Gizlilik ve Çerez (Cookie) Politikası',
         html: `
           <div class="space-y-3.5">
-            <p class="text-[11px] text-zinc-400">Lokal v1.2 • Yürürlük Tarihi: 2026 • Tasarım İtibarıyla Gizlilik (Privacy by Design)</p>
+            <p class="text-[11px] text-zinc-400">Lokal v1.0 • Yürürlük Tarihi: 2026 • Tasarım İtibarıyla Gizlilik (Privacy by Design)</p>
             <div>
               <h4 class="font-bold mb-1" style="color: var(--ink);">1. Gizlilik Yaklaşımımız</h4>
               <p>Lokal, kullanıcıların kimliklerini ifşa etmeden güvenle sosyalleşebilmesi için üyelik gerektirmeyen bir mimari kullanır. Üçüncü taraf reklam ağları, davranışsal profilleme veya çapraz site izleme (tracking) çerezleri <strong>kesinlikle kullanılmaz</strong>.</p>
@@ -8346,7 +8346,7 @@
       try {
         const inviteCode = (new URLSearchParams(location.search).get('oda') || '').replace(/\D/g, '').slice(0, 4);
         if (inviteCode.length === 4) {
-          history.replaceState(null, '', location.pathname + (location.hash || '#/lobby'));
+          history.replaceState(null, '', location.pathname);
           const codeInput = document.getElementById('roomCodeInput');
           if (codeInput) codeInput.value = inviteCode;
           const rm = document.getElementById('roomModal');
@@ -8748,9 +8748,9 @@
       // Deep links (#/profile, #/friends, ...) and refresh-restore are honored;
       // back/forward buttons move between views without reloads or lost state.
       window.addEventListener('popstate', (e) => {
+        const fromState = (e.state && e.state.view) || '';
         const fromHash = (location.hash || '').replace('#/', '').replace('#', '');
-        const target = VALID_VIEWS.includes(fromHash) ? fromHash : 'lobby';
-        // Guard: never restore chatroom/arena without live state (e.g. after refresh)
+        const target = VALID_VIEWS.includes(fromState) ? fromState : (VALID_VIEWS.includes(fromHash) ? fromHash : 'lobby');
         const safeTarget = (target === 'chatroom' && !state.activeChatId) ? 'lobby'
           : (target === 'arena' && !state.activeMatch) ? 'lobby'
           : target;
@@ -8762,8 +8762,10 @@
       const safeInitial = (initialTarget === 'chatroom' && !state.activeChatId) ? 'lobby'
         : (initialTarget === 'arena' && !state.activeMatch) ? 'lobby'
         : initialTarget;
-      switchView(safeInitial);
-      try { history.replaceState({ view: safeInitial }, '', '#/' + safeInitial); } catch (e) {}
+      switchView(safeInitial, { fromHistory: true });
+      if (rawStartHash !== '#cmg') {
+        try { history.replaceState({ view: safeInitial }, '', location.pathname + location.search); } catch (e) {}
+      }
 
       initLiveMultiplayer();
 
@@ -8772,7 +8774,7 @@
       if ('serviceWorker' in navigator && location.protocol === 'https:') {
         (async () => {
           try {
-            const CACHE_VER = '1.2.3';
+            const CACHE_VER = '1.0.0-final';
             if (localStorage.getItem('lokal_cache_ver') !== CACHE_VER) {
               localStorage.setItem('lokal_cache_ver', CACHE_VER);
               if (window.caches && caches.keys) {
